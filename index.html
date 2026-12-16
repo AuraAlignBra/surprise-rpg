@@ -396,6 +396,8 @@ if (this.rollTime > 0) {
 this.rollTime -= dt;
 this.mesh.position.addScaledVector(this.vel, dt);
 if (this.rollTime <= 0) this.isRolling = false;
+this.body.material.emissive.setHex(0x000000);
+this.body.material.emissiveIntensity = 0;
 }
 if (this.attacking) {
 this.attackTime -= dt;
@@ -416,6 +418,8 @@ if (!this.isRolling && this.rollCooldown <= 0 && keys.shift && this.stamina >= 2
 this.vel.copy(this.dir).multiplyScalar(this.rollSpeed);
 this.isRolling = true; this.rollTime = this.rollDuration; this.rollCooldown = 0.8;
 this.stamina -= 20; this.invuln = this.rollDuration;
+this.body.material.emissive.setHex(0xffffff);
+this.body.material.emissiveIntensity = 0.8;
 } else if (!this.isRolling) {
 this.vel.lerp(this.dir.multiplyScalar(this.moveSpeed), 0.2);
 }
@@ -434,6 +438,7 @@ this.target.copy(this.mesh.position).addScaledVector(this.dir, 3);
 }
 tryAttack() {
 if (this.attacking || this.isRolling) return false;
+if (player.stamina < 20) swingSpeed *= 0.6;
 this.attacking = true; this.attackTime = 0.45; this.combo = (this.combo + 1) % 3;
 return true;
 }
@@ -497,13 +502,19 @@ bow.rotation.z = -0.4;
 this.mesh.add(bow);
 this.weapon = bow;
 } else if (type === 'golem') {
-const fist = new THREE.Mesh(
+const fistL = new THREE.Mesh(
 new THREE.BoxGeometry(0.6 * scale, 0.6 * scale, 0.6 * scale),
 new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.5, roughness: 0.5 })
 );
-fist.position.set(1.3 * scale, 1.0 * scale, 0);
-this.mesh.add(fist);
-this.weapon = fist;
+fistL.position.set(-1.3 * scale, 1.0 * scale, 0);
+this.mesh.add(fistL);
+const fistR = new THREE.Mesh(
+new THREE.BoxGeometry(0.6 * scale, 0.6 * scale, 0.6 * scale),
+new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.5, roughness: 0.5 })
+);
+fistR.position.set(1.3 * scale, 1.0 * scale, 0);
+this.mesh.add(fistR);
+this.weapon = fistR;
 }
 this.hp = this.maxHp;
 this.mesh.position.copy(pos);
@@ -561,18 +572,38 @@ if (this.strafeTime <= 0 || dist > this.range + 3) this.state = 'chase';
 } else if (this.state === 'attack') {
 this.stateTime += dt;
 if (this.type === 'goblin') {
+if (this.stateTime < 0.3) {
+this.body.material.emissive.setHex(0xff0000);
+this.body.material.emissiveIntensity = 1.5;
+} else {
+this.body.material.emissive.setHex(0x000000);
+this.body.material.emissiveIntensity = 0;
+}
 if (this.stateTime > 0.6 && this.stateTime < 0.65) {
 if (dist < this.range + 0.5 && player.takeDamage(this.atk)) {}
 }
 if (this.stateTime > 1.2) { this.state = 'chase'; this.attackCooldown = 1.5; }
 } else if (this.type === 'skeleton') {
+if (this.stateTime < 0.4) {
+skeleton.bow.material.color.setHex(0xff6600);
+} else {
+skeleton.bow.material.color.setHex(0x664422);
+}
 if (this.stateTime > 0.5 && this.stateTime < 0.55) {
 shootProjectile(this.mesh.position.clone().add(new THREE.Vector3(0,1.5,0)), player.mesh.position);
 }
 if (this.stateTime > 1.5) { this.state = 'chase'; this.attackCooldown = 2; }
 } else if (this.type === 'golem') {
+if (this.stateTime < 0.8) {
+golem.fistL.material.emissiveIntensity = 2.0;
+golem.fistR.material.emissiveIntensity = 2.0;
+} else {
+golem.fistL.material.emissiveIntensity = 0;
+golem.fistR.material.emissiveIntensity = 0;
+}
 if (this.stateTime > 1.0 && this.stateTime < 1.05) {
 golemSlam(this.mesh.position);
+shakeAmount = 0.15;
 if (dist < 4.5 && player.takeDamage(this.atk)) {}
 }
 if (this.stateTime > 2.0) { this.state = 'chase'; this.attackCooldown = 3; }
@@ -656,6 +687,10 @@ let lastTime = performance.now();
 let fps = 0;
 let fpsTimer = 0;
 let fpsFrames = 0;
+let hitStop = 0;
+let swingSpeed = 1;
+let shakeAmount = 0;
+const shakeDecay = 4.0;
 const fpsDisplay = document.createElement('div');
 fpsDisplay.style.position = 'fixed';
 fpsDisplay.style.top = '12px';
@@ -784,6 +819,9 @@ ctx.beginPath(); ctx.moveTo(size/2,size/2); ctx.lineTo(size/2+Math.sin(angle)*15
 function animate(time) {
 requestAnimationFrame(animate);
 const dt = Math.min((time - lastTime) / 1000, 0.1); lastTime = time;
+if (hitStop > 0) { hitStop -= dt; renderer.render(scene, camera); return; }
+const baseX = camera.position.x;
+const baseY = camera.position.y;
 if (gameState !== 'playing') { renderer.render(scene, camera); return; }
 player.update(dt, keys, camera);
 enemies.forEach(e => e.update(dt, player));
@@ -894,6 +932,11 @@ if (fps < 45) {
     });\n  }\n  if (renderer) renderer.shadowMap.width = renderer.shadowMap.height = 2048;\n}
 fpsFrames++;
 controls.update();
+if (shakeAmount > 0) {
+  camera.position.x += (Math.random()-0.5) * shakeAmount;
+  camera.position.y += (Math.random()-0.5) * shakeAmount;
+  shakeAmount = Math.max(0, shakeAmount - shakeDecay * dt);
+}
 updateHUD(); updateMinimap();
 composer.render();
 }
@@ -952,6 +995,8 @@ enemies.forEach(en => {
 if (en.hp>0 && en.mesh.position.distanceTo(player.mesh.position) < 2.2) {
 const isCrit = Math.random() < player.crit;
 const dmg = player.atk * (isCrit ? 2 : 1) * (0.8 + Math.random()*0.4);
+hitStop = 0.06;
+if (player.combo === 0) shakeAmount = 0.15;
 if (en.takeDamage(dmg, isCrit)) { player.gainXP(en.die()); }
 }
 });

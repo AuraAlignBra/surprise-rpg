@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Aether RPG</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{overflow:hidden;background:#000;font-family:'Segoe UI',system-ui,sans-serif}
+#canvas{display:block}
+#ui{position:fixed;inset:0;pointer-events:none;color:#fff}
+.hud{position:absolute;pointer-events:auto}
+#hud-top-left{top:12px;left:12px;display:flex;flex-direction:column;gap:8px}
+#hud-top-right{top:12px;right:12px;text-align:right}
+#hud-bottom-center{bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:12px}
+#hud-bottom-left{bottom:12px;left:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.bar-wrap{width:200px;height:18px;background:rgba(0,0,0,0.7);border:1px solid #333;border-radius:9px;overflow:hidden}
+.bar{height:100%;transition:width 0.2s}
+.hp-bar{background:linear-gradient(90deg,#c00,#f44)}
+.stamina-bar{background:linear-gradient(90deg,#fa0,#ffd700)}
+.mana-bar{background:linear-gradient(90deg,#06f,#4af)}
+.xp-bar{background:linear-gradient(90deg,#a0f,#f0f)}
+.bar-label{font-size:11px;font-weight:600;text-shadow:0 0 3px #000;margin-bottom:2px;display:flex;justify-content:space-between}
+.hotbar{display:flex;gap:6px}
+.hotbar-slot{width:44px;height:44px;background:rgba(0,0,0,0.7);border:2px solid #333;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;transition:all 0.1s}
+.hotbar-slot.active{border-color:#0af;box-shadow:0 0 10px #0af}
+.hotbar-slot:active{transform:scale(0.95)}
+.hotbar-key{position:absolute;bottom:2px;right:4px;font-size:9px;color:#888}
+.minimap{width:150px;height:150px;background:rgba(0,0,0,0.7);border:1px solid #333;border-radius:8px;overflow:hidden;position:relative}
+.minimap canvas{width:100%;height:100%;display:block}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;pointer-events:auto}
+.overlay.hidden{display:none}
+.overlay h1{font-size:48px;margin-bottom:8px;background:linear-gradient(135deg,#fff,#0af);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.overlay p{color:#aaa;margin-bottom:24px;font-size:16px}
+.btn{padding:14px 40px;font-size:18px;font-weight:600;background:linear-gradient(135deg,#08f,#0cf);border:none;border-radius:8px;color:#fff;cursor:pointer;transition:all 0.15s}
+.btn:hover{transform:scale(1.05);box-shadow:0 0 20px #08f}
+.btn:active{transform:scale(0.98)}
+.btn-secondary{background:linear-gradient(135deg,#444,#666)}
+.btn-secondary:hover{box-shadow:0 0 20px #666}
+.char-panel{background:rgba(10,10,20,0.95);border:1px solid #333;border-radius:12px;padding:24px;min-width:360px;max-height:80vh;overflow:auto}
+.char-panel h2{margin-bottom:16px;color:#0af;border-bottom:1px solid #333;padding-bottom:8px}
+.stat-row{display:flex;justify-content:space-between;margin:8px 0;font-size:14px}
+.stat-row .label{color:#aaa}
+.stat-row .value{color:#0ff;font-weight:600}
+.equip-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:16px}
+.equip-slot{background:rgba(0,0,0,0.5);border:1px solid #333;border-radius:8px;padding:12px;text-align:center;min-height:80px}
+.equip-slot.filled{border-color:#0af;background:rgba(0,20,40,0.5)}
+.equip-slot-name{font-size:11px;color:#888;margin-bottom:4px;text-transform:uppercase}
+.equip-slot-item{font-size:13px;font-weight:600;color:#fff}
+.quest-panel{background:rgba(10,10,20,0.95);border:1px solid #333;border-radius:12px;padding:24px;min-width:320px;max-height:80vh;overflow:auto}
+.quest-panel h2{margin-bottom:16px;color:#ffd700;border-bottom:1px solid #333;padding-bottom:8px}
+.quest-item{margin:12px 0;padding:12px;background:rgba(0,0,0,0.3);border-radius:8px;border-left:3px solid #666}
+.quest-item.active{border-left-color:#0af}
+.quest-item.complete{border-left-color:#0f0;opacity:0.7}
+.quest-title{font-weight:600;margin-bottom:4px}
+.quest-desc{font-size:13px;color:#aaa}
+.quest-progress{font-size:12px;color:#0af;margin-top:4px}
+.damage-number{position:absolute;pointer-events:none;font-weight:800;font-size:18px;text-shadow:0 0 4px #000;animation:floatUp 1s ease-out forwards}
+.damage-number.crit{color:#ffd700;font-size:24px;text-shadow:0 0 6px #ffd700}
+@keyframes floatUp{0{opacity:1;transform:translateY(0) scale(1)}100{opacity:0;transform:translateY(-60px) scale(1.5)}}
+.enemy-hp-bar{position:absolute;width:80px;height:6px;background:rgba(0,0,0,0.7);border-radius:3px;overflow:hidden;pointer-events:none}
+.enemy-hp-fill{height:100%;background:linear-gradient(90deg,#800,#f44);transition:width 0.15s}
+#crosshair{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:24px;height:24px;pointer-events:none;z-index:50;opacity:0;transition:opacity 0.2s}
+#crosshair.active{opacity:1}
+#crosshair::before,#crosshair::after{content:'';position:absolute;background:#fff;opacity:0.8}
+#crosshair::before{width:2px;height:12px;left:11px;top:0}
+#crosshair::after{width:12px;height:2px;left:0;top:11px}
+#levelup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:200;pointer-events:none;opacity:0;transition:opacity 0.3s}
+#levelup.show{opacity:1;animation:levelUpAnim 2s ease-out forwards}
+@keyframes levelUpAnim{0%{transform:translate(-50%,-50%) scale(0.5);opacity:0}20%{transform:translate(-50%,-50%) scale(1.1);opacity:1}80%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
+.levelup-text{font-size:48px;font-weight:800;background:linear-gradient(135deg,#0ff,#ff0,#f0f);-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-shadow:0 0 40px #0ff;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="ui">
+<div id="hud-top-left" class="hud">
+<div class="bar-wrap"><div class="bar hp-bar" id="hpBar" style="width:100%"></div></div>
+<div class="bar-wrap"><div class="bar stamina-bar" id="staminaBar" style="width:100%"></div></div>
+<div class="bar-wrap"><div class="bar mana-bar" id="manaBar" style="width:100%"></div></div>
+</div>
+<div id="hud-top-right" class="hud">
+<div class="bar-label"><span>LEVEL</span><span id="levelDisplay">1</span></div>
+<div class="bar-wrap" style="width:180px"><div class="bar xp-bar" id="xpBar" style="width:0%"></div></div>
+<div style="margin-top:8px;font-size:12px;color:#aaa">XP: <span id="xpDisplay">0</span>/<span id="xpNextDisplay">100</span></div>
+</div>
+<div id="hud-bottom-center" class="hud">
+<div class="hotbar" id="hotbar">
+<div class="hotbar-slot" data-slot="0"><span>🧪</span><span class="hotbar-key">1</span></div>
+<div class="hotbar-slot" data-slot="1"><span>💧</span><span class="hotbar-key">2</span></div>
+<div class="hotbar-slot" data-slot="2"><span>⚔️</span><span class="hotbar-key">3</span></div>
+<div class="hotbar-slot" data-slot="3"><span>🛡️</span><span class="hotbar-key">4</span></div>
+</div>
+</div>
+<div id="hud-bottom-left" class="hud">
+<div class="minimap"><canvas id="minimapCanvas"></canvas></div>
+</div>
+</div>
+<div id="titleScreen" class="overlay">
+<h1>AETHER RPG</h1>
+<p>3D Action RPG — Click to Play</p>
+<button class="btn" id="startBtn">Start Game</button>
+</div>
+<div id="pauseMenu" class="overlay hidden">
+<h1>PAUSED</h1>
+<button class="btn" id="resumeBtn">Resume</button>
+<button class="btn btn-secondary" style="margin-top:12px" id="quitBtn">Quit to Title</button>
+</div>
+<div id="gameOverScreen" class="overlay hidden">
+<h1 style="color:#f44">DEFEATED</h1>
+<p>Your journey ends here...</p>
+<button class="btn" id="respawnBtn">Respawn at Camp</button>
+<button class="btn btn-secondary" style="margin-top:12px" id="restartBtn">New Game</button>
+</div>
+<div id="charPanel" class="overlay hidden">
+<div class="char-panel">
+<h2>Character</h2>
+<div class="stat-row"><span class="label">Level</span><span class="value" id="cLevel">1</span></div>
+<div class="stat-row"><span class="label">XP</span><span class="value" id="cXP">0/100</span></div>
+<div class="stat-row"><span class="label">HP</span><span class="value" id="cHP">100/100</span></div>
+<div class="stat-row"><span class="label">Stamina</span><span class="value" id="cStamina">100/100</span></div>
+<div class="stat-row"><span class="label">Mana</span><span class="value" id="cMana">50/50</span></div>
+<div class="stat-row"><span class="label">Attack</span><span class="value" id="cAtk">10</span></div>
+<div class="stat-row"><span class="label">Defense</span><span class="value" id="cDef">5</span></div>
+<div class="stat-row"><span class="label">Crit Chance</span><span class="value" id="cCrit">5%</span></div>
+<div class="stat-row"><span class="label">Gold</span><span class="value" id="cGold">0</span></div>
+<h3 style="margin:20px 0 12px;color:#0af">Equipment</h3>
+<div class="equip-grid">
+<div class="equip-slot" data-slot="weapon"><div class="equip-slot-name">Weapon</div><div class="equip-slot-item" id="eqWeapon">Fists</div></div>
+<div class="equip-slot" data-slot="armor"><div class="equip-slot-name">Armor</div><div class="equip-slot-item" id="eqArmor">Rags</div></div>
+<div class="equip-slot" data-slot="accessory"><div class="equip-slot-name">Accessory</div><div class="equip-slot-item" id="eqAccessory">None</div></div>
+<div class="equip-slot" data-slot="ring"><div class="equip-slot-name">Ring</div><div class="equip-slot-item" id="eqRing">None</div></div>
+</div>
+</div>
+</div>
+<div id="questPanel" class="overlay hidden">
+<div class="quest-panel">
+<h2>Quests</h2>
+<div id="questList"></div>
+</div>
+</div>
+<div id="levelup" class="levelup-text">LEVEL UP!</div>
+<script type="importmap">
+{
+"imports": {
+"three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+"three/": "https://unpkg.com/three@0.160.0/"
+}
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const canvas = document.getElementById('canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0a0a1a, 0.008);
+
+const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 500);
+camera.position.set(0, 12, 18);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.1;
+controls.enablePan = false;
+controls.minDistance = 4;
+controls.maxDistance = 25;
+controls.maxPolarAngle = Math.PI / 2.1;
+controls.target.set(0, 1.2, 0);
+
+const hemiLight = new THREE.HemisphereLight(0x88aaff, 0x221133, 1.2);
+scene.add(hemiLight);
+const sunLight = new THREE.DirectionalLight(0xfff5e6, 2.5);
+sunLight.position.set(30, 60, 20);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 1;
+sunLight.shadow.camera.far = 120;
+sunLight.shadow.camera.left = -40;
+sunLight.shadow.camera.right = 40;
+sunLight.shadow.camera.top = 40;
+sunLight.shadow.camera.bottom = -40;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+
+const ambientLight = new THREE.AmbientLight(0x222244, 0.5);
+scene.add(ambientLight);
+
+const torchLight1 = new THREE.PointLight(0xffaa44, 30, 25);
+torchLight1.position.set(-15, 4, -15);
+scene.add(torchLight1);
+const torchLight2 = new THREE.PointLight(0xffaa44, 30, 25);
+torchLight2.position.set(15, 4, -15);
+scene.add(torchLight2);
+const crystalLight = new THREE.PointLight(0x44aaff, 40, 30);
+crystalLight.position.set(0, 5, 0);
+scene.add(crystalLight);
+
+const groundGeo = new THREE.PlaneGeometry(200, 200, 80, 80);
+const groundMat = new THREE.MeshStandardMaterial({
+color: 0x1a1a2e, roughness: 0.9, metalness: 0.1,
+vertexColors: true
+});
+const groundPos = groundGeo.attributes.position;
+const colors = [];
+for (let i = 0; i < groundPos.count; i++) {
+const x = groundPos.getX(i), z = groundPos.getY(i);
+const h = Math.sin(x * 0.08) * Math.cos(z * 0.08) * 0.8 + Math.random() * 0.3;
+groundPos.setZ(i, h);
+colors.push(0.1 + h * 0.1, 0.1 + h * 0.08, 0.15 + h * 0.05);
+}
+groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+groundGeo.computeVertexNormals();
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+function makePillar(x, z, h, r) {
+const geo = new THREE.CylinderGeometry(r * 0.8, r, h, 8);
+const mat = new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.8 });
+const m = new THREE.Mesh(geo, mat);
+m.position.set(x, h / 2, z);
+m.castShadow = true;
+m.receiveShadow = true;
+scene.add(m);
+return m;
+}
+makePillar(-20, -20, 8, 2);
+makePillar(20, -20, 6, 1.5);
+makePillar(-20, 20, 10, 2.5);
+makePillar(20, 20, 5, 1.2);
+makePillar(0, -25, 12, 3);
+makePillar(0, 25, 12, 3);
+makePillar(-25, 0, 12, 3);
+makePillar(25, 0, 12, 3);
+
+const crystalGeo = new THREE.OctahedronGeometry(1.5);
+const crystalMat = new THREE.MeshStandardMaterial({
+color: 0x44aaff, emissive: 0x0044aa, emissiveIntensity: 0.6,
+transparent: true, opacity: 0.9, metalness: 0.3, roughness: 0.2
+});
+for (let i = 0; i < 6; i++) {
+const angle = (i / 6) * Math.PI * 2;
+const m = new THREE.Mesh(crystalGeo, crystalMat);
+m.position.set(Math.cos(angle) * 6, 2.5, Math.sin(angle) * 6);
+m.castShadow = true;
+scene.add(m);
+m.userData = { isCrystal: true, rotSpeed: 0.5 + Math.random() * 0.5 };
+}
+
+const campGeo = new THREE.ConeGeometry(3, 4, 6);
+const campMat = new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.9 });
+const camp = new THREE.Mesh(campGeo, campMat);
+camp.position.set(0, 2, -22);
+camp.castShadow = true;
+scene.add(camp);
+const fireLight = new THREE.PointLight(0xff6600, 20, 15);
+fireLight.position.set(0, 3, -22);
+scene.add(fireLight);
+
+function makeTorch(x, z) {
+const pole = new THREE.Mesh(
+new THREE.CylinderGeometry(0.1, 0.15, 3, 6),
+new THREE.MeshStandardMaterial({ color: 0x222 })
+);
+pole.position.set(x, 1.5, z);
+pole.castShadow = true;
+scene.add(pole);
+const flame = new THREE.Mesh(
+new THREE.SphereGeometry(0.3, 8, 8),
+new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.8 })
+);
+flame.position.set(x, 3.2, z);
+scene.add(flame);
+flame.userData = { isFlame: true, baseY: 3.2 };
+return flame;
+}
+makeTorch(-15, -15);
+makeTorch(15, -15);
+makeTorch(-15, 15);
+makeTorch(15, 15);
+
+class Player {
+constructor() {
+this.mesh = new THREE.Group();
+this.body = new THREE.Mesh(
+new THREE.CapsuleGeometry(0.5, 1.2, 4, 8),
+new THREE.MeshStandardMaterial({ color: 0x4488ff, roughness: 0.4, metalness: 0.3 })
+);
+this.body.position.y = 1.2;
+this.body.castShadow = true;
+this.mesh.add(this.body);
+this.head = new THREE.Mesh(
+new THREE.SphereGeometry(0.35, 16, 16),
+new THREE.MeshStandardMaterial({ color: 0xffdbac, roughness: 0.5 })
+);
+this.head.position.y = 2.2;
+this.head.castShadow = true;
+this.mesh.add(this.head);
+this.weapon = new THREE.Mesh(
+new THREE.BoxGeometry(0.1, 1.2, 0.1),
+new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.8, roughness: 0.2 })
+);
+this.weapon.position.set(0.6, 1.2, 0.3);
+this.weapon.rotation.z = -0.3;
+this.mesh.add(this.weapon);
+this.mesh.position.set(0, 0.5, -10);
+scene.add(this.mesh);
+this.hp = 100; this.maxHp = 100;
+this.stamina = 100; this.maxStamina = 100;
+this.mana = 50; this.maxMana = 50;
+this.level = 1; this.xp = 0; this.xpToNext = 100;
+this.atk = 10; this.def = 5; this.crit = 0.05;
+this.gold = 0;
+this.moveSpeed = 6; this.rollSpeed = 18; this.rollDuration = 0.35;
+this.vel = new THREE.Vector3();
+this.dir = new THREE.Vector3();
+this.isRolling = false; this.rollTime = 0; this.rollCooldown = 0;
+this.attacking = false; this.attackTime = 0; this.combo = 0;
+this.invuln = 0;
+this.target = new THREE.Vector3();
+this.autoAttackTarget = null;
+}
+update(dt, keys, camera) {
+if (this.invuln > 0) this.invuln -= dt;
+if (this.rollCooldown > 0) this.rollCooldown -= dt;
+if (this.rollTime > 0) {
+this.rollTime -= dt;
+this.mesh.position.addScaledVector(this.vel, dt);
+if (this.rollTime <= 0) this.isRolling = false;
+}
+if (this.attacking) {
+this.attackTime -= dt;
+if (this.attackTime <= 0) this.attacking = false;
+}
+const forward = new THREE.Vector3();
+camera.getWorldDirection(forward);
+forward.y = 0; forward.normalize();
+const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0,1,0));
+this.dir.set(0,0,0);
+if (keys.w) this.dir.add(forward);
+if (keys.s) this.dir.sub(forward);
+if (keys.d) this.dir.add(right);
+if (keys.a) this.dir.sub(right);
+if (this.dir.length() > 0) {
+this.dir.normalize();
+if (!this.isRolling && this.rollCooldown <= 0 && keys.shift && this.stamina >= 20) {
+this.vel.copy(this.dir).multiplyScalar(this.rollSpeed);
+this.isRolling = true; this.rollTime = this.rollDuration; this.rollCooldown = 0.8;
+this.stamina -= 20; this.invuln = this.rollDuration;
+} else if (!this.isRolling) {
+this.vel.lerp(this.dir.multiplyScalar(this.moveSpeed), 0.2);
+}
+this.mesh.position.addScaledVector(this.vel, dt);
+if (this.vel.length() > 0.1) {
+const targetRot = Math.atan2(this.vel.x, this.vel.z);
+this.mesh.rotation.y = THREE.MathUtils.lerp(this.mesh.rotation.y, targetRot, 0.15);
+}
+} else {
+this.vel.lerp(new THREE.Vector3(), 0.15);
+}
+this.stamina = Math.min(this.maxStamina, this.stamina + dt * 12);
+this.mana = Math.min(this.maxMana, this.mana + dt * 6);
+this.mesh.position.y = Math.max(0.5, this.mesh.position.y);
+this.target.copy(this.mesh.position).addScaledVector(this.dir, 3);
+}
+tryAttack() {
+if (this.attacking || this.isRolling) return false;
+this.attacking = true; this.attackTime = 0.45; this.combo = (this.combo + 1) % 3;
+return true;
+}
+trySpell() {
+if (this.attacking || this.isRolling || this.mana < 15) return false;
+this.attacking = true; this.attackTime = 0.6; this.mana -= 15;
+return true;
+}
+takeDamage(dmg) {
+if (this.invuln > 0) return;
+const actual = Math.max(1, dmg - this.def * 0.5);
+this.hp = Math.max(0, this.hp - actual);
+this.invuln = 0.4;
+return actual;
+}
+heal(amount) { this.hp = Math.min(this.maxHp, this.hp + amount); }
+gainXP(amount) {
+this.xp += amount;
+while (this.xp >= this.xpToNext) {
+this.xp -= this.xpToNext; this.level++;
+this.xpToNext = Math.floor(this.xpToNext * 1.4);
+this.maxHp += 15; this.hp = this.maxHp;
+this.maxStamina += 10; this.stamina = this.maxStamina;
+this.maxMana += 8; this.mana = this.maxMana;
+this.atk += 3; this.def += 2; this.crit += 0.01;
+showLevelUp();
+}
+}
+}
+
+class Enemy {
+constructor(type, pos) {
+this.type = type;
+this.mesh = new THREE.Group();
+let bodyGeo, bodyMat, scale = 1;
+if (type === 'goblin') {
+bodyGeo = new THREE.CapsuleGeometry(0.45, 1.0, 4, 8);
+bodyMat = new THREE.MeshStandardMaterial({ color: 0x4a6644, roughness: 0.7 });
+this.maxHp = 40; this.atk = 8; this.speed = 4; this.xp = 15; this.range = 1.8;
+} else if (type === 'skeleton') {
+bodyGeo = new THREE.CapsuleGeometry(0.4, 1.1, 4, 8);
+bodyMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, roughness: 0.5, metalness: 0.1 });
+this.maxHp = 30; this.atk = 10; this.speed = 3.5; this.xp = 18; this.range = 12;
+} else if (type === 'golem') {
+bodyGeo = new THREE.CapsuleGeometry(1.0, 1.8, 4, 8);
+bodyMat = new THREE.MeshStandardMaterial({ color: 0x555555, roughness: 0.6, metalness: 0.4 });
+scale = 2.2; this.maxHp = 300; this.atk = 25; this.speed = 2; this.xp = 120; this.range = 3.5;
+}
+this.body = new THREE.Mesh(bodyGeo, bodyMat);
+this.body.scale.setScalar(scale);
+this.body.position.y = 1.1 * scale;
+this.body.castShadow = true;
+this.mesh.add(this.body);
+if (type === 'skeleton') {
+const bow = new THREE.Mesh(
+new THREE.BoxGeometry(0.05, 1.2, 0.05),
+new THREE.MeshStandardMaterial({ color: 0x664422 })
+);
+bow.position.set(0.4 * scale, 1.2 * scale, 0.2 * scale);
+bow.rotation.z = -0.4;
+this.mesh.add(bow);
+this.weapon = bow;
+} else if (type === 'golem') {
+const fist = new THREE.Mesh(
+new THREE.BoxGeometry(0.6 * scale, 0.6 * scale, 0.6 * scale),
+new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.5, roughness: 0.5 })
+);
+fist.position.set(1.3 * scale, 1.0 * scale, 0);
+this.mesh.add(fist);
+this.weapon = fist;
+}
+this.hp = this.maxHp;
+this.mesh.position.copy(pos);
+this.mesh.position.y = 0.5;
+this.state = 'idle'; this.stateTime = 0; this.aggroRange = type === 'golem' ? 25 : 18;
+this.attackCooldown = 0; this.strafeDir = 1; this.strafeTime = 0;
+this.hpBar = null; this.createHPBar();
+scene.add(this.mesh);
+}
+createHPBar() {
+const div = document.createElement('div');
+div.className = 'enemy-hp-bar';
+div.innerHTML = '<div class="enemy-hp-fill" style="width:100%"></div>';
+document.body.appendChild(div);
+this.hpBar = div;
+}
+updateHPBar(camera) {
+if (!this.hpBar || this.hp <= 0) return;
+const pos = this.mesh.position.clone(); pos.y += 2.5 * (this.type === 'golem' ? 2.2 : 1);
+const screen = pos.project(camera);
+if (screen.z > 1) { this.hpBar.style.display = 'none'; return; }
+const x = (screen.x * 0.5 + 0.5) * window.innerWidth;
+const y = (-screen.y * 0.5 + 0.5) * window.innerHeight;
+this.hpBar.style.left = (x - 40) + 'px'; this.hpBar.style.top = (y - 10) + 'px';
+this.hpBar.style.display = 'block';
+this.hpBar.querySelector('.enemy-hp-fill').style.width = (this.hp / this.maxHp * 100) + '%';
+}
+removeHPBar() { if (this.hpBar) { this.hpBar.remove(); this.hpBar = null; } }
+takeDamage(dmg, isCrit) {
+this.hp = Math.max(0, this.hp - dmg);
+showDamageNumber(this.mesh.position.clone(), dmg, isCrit);
+return this.hp <= 0;
+}
+update(dt, player) {
+if (this.hp <= 0) return false;
+const dist = this.mesh.position.distanceTo(player.mesh.position);
+if (this.state === 'idle') {
+if (dist < this.aggroRange) { this.state = 'chase'; this.stateTime = 0; }
+} else if (this.state === 'chase') {
+if (dist > this.aggroRange + 5) { this.state = 'idle'; return; }
+if (this.type === 'skeleton') {
+if (dist < this.range - 1) { this.state = 'strafe'; this.strafeTime = 2 + Math.random() * 2; this.strafeDir = Math.random() > 0.5 ? 1 : -1; }
+else if (dist > this.range + 2) { this.moveTo(player.mesh.position, dt); }
+else { this.state = 'attack'; this.stateTime = 0; }
+} else {
+if (dist < this.range) { this.state = 'attack'; this.stateTime = 0; }
+else { this.moveTo(player.mesh.position, dt); }
+}
+} else if (this.state === 'strafe') {
+this.strafeTime -= dt;
+const toPlayer = new THREE.Vector3().subVectors(player.mesh.position, this.mesh.position); toPlayer.y = 0;
+const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0), toPlayer).normalize();
+this.mesh.position.addScaledVector(right, this.speed * this.strafeDir * dt);
+if (this.strafeTime <= 0 || dist > this.range + 3) this.state = 'chase';
+} else if (this.state === 'attack') {
+this.stateTime += dt;
+if (this.type === 'goblin') {
+if (this.stateTime > 0.6 && this.stateTime < 0.65) {
+if (dist < this.range + 0.5 && player.takeDamage(this.atk)) {}
+}
+if (this.stateTime > 1.2) { this.state = 'chase'; this.attackCooldown = 1.5; }
+} else if (this.type === 'skeleton') {
+if (this.stateTime > 0.5 && this.stateTime < 0.55) {
+shootProjectile(this.mesh.position.clone().add(new THREE.Vector3(0,1.5,0)), player.mesh.position);
+}
+if (this.stateTime > 1.5) { this.state = 'chase'; this.attackCooldown = 2; }
+} else if (this.type === 'golem') {
+if (this.stateTime > 1.0 && this.stateTime < 1.05) {
+golemSlam(this.mesh.position);
+if (dist < 4.5 && player.takeDamage(this.atk)) {}
+}
+if (this.stateTime > 2.0) { this.state = 'chase'; this.attackCooldown = 3; }
+}
+}
+if (this.attackCooldown > 0) this.attackCooldown -= dt;
+this.mesh.position.y = Math.max(0.5, this.mesh.position.y);
+return true;
+}
+moveTo(target, dt) {
+const dir = new THREE.Vector3().subVectors(target, this.mesh.position); dir.y = 0;
+if (dir.length() > 0.1) { dir.normalize(); this.mesh.position.addScaledVector(dir, this.speed * dt); this.mesh.lookAt(target.x, this.mesh.position.y, target.z); }
+}
+die() { this.removeHPBar(); scene.remove(this.mesh); return this.xp; }
+}
+
+const player = new Player();
+const enemies = [];
+const projectiles = [];
+const damageNumbers = [];
+const lootOrbs = [];
+const keys = { w:false,a:false,s:false,d:false,shift:false,space:false };
+let pointerLocked = false;
+let gameState = 'title'; // title, playing, paused, gameover
+let lastTime = performance.now();
+
+function spawnEnemies() {
+const types = ['goblin','goblin','goblin','skeleton','skeleton','golem'];
+types.forEach((t,i) => {
+const angle = (i / types.length) * Math.PI * 2;
+const r = 15 + Math.random() * 10;
+enemies.push(new Enemy(t, new THREE.Vector3(Math.cos(angle)*r, 0, Math.sin(angle)*r)));
+});
+}
+spawnEnemies();
+
+function shootProjectile(from, to) {
+const geo = new THREE.SphereGeometry(0.2, 8, 8);
+const mat = new THREE.MeshBasicMaterial({ color: 0x8844ff, transparent: true, opacity: 0.8 });
+const p = new THREE.Mesh(geo, mat);
+p.position.copy(from);
+const dir = new THREE.Vector3().subVectors(to, from).normalize();
+p.userData = { vel: dir.multiplyScalar(25), life: 3 };
+scene.add(p); projectiles.push(p);
+}
+function golemSlam(pos) {
+const ring = new THREE.Mesh(
+new THREE.RingGeometry(0.5, 4.5, 32),
+new THREE.MeshBasicMaterial({ color: 0xff6600, transparent: true, opacity: 0.6, side: THREE.DoubleSide })
+);
+ring.rotation.x = -Math.PI/2; ring.position.copy(pos); ring.position.y = 0.2;
+scene.add(ring);
+let scale = 0.2;
+const grow = setInterval(() => {
+scale += 0.15; ring.scale.setScalar(scale); ring.material.opacity = 0.6 * (1 - scale/5);
+if (scale >= 5) { clearInterval(grow); scene.remove(ring); }
+}, 30);
+}
+function showDamageNumber(pos, dmg, crit) {
+const div = document.createElement('div');
+div.className = 'damage-number' + (crit ? ' crit' : '');
+div.textContent = Math.round(dmg);
+div.style.left = '0px'; div.style.top = '0px';
+document.body.appendChild(div);
+const screenPos = pos.clone().project(camera);
+const x = (screenPos.x * 0.5 + 0.5) * window.innerWidth;
+const y = (-screenPos.y * 0.5 + 0.5) * window.innerHeight;
+div.style.left = x + 'px'; div.style.top = y + 'px';
+damageNumbers.push({ el: div, life: 1, startY: y });
+setTimeout(() => { div.remove(); }, 1000);
+}
+function spawnLoot(pos, type) {
+const geo = new THREE.SphereGeometry(0.4, 12, 12);
+const colors = { health:0x00ff44, mana:0x4488ff, gold:0xffd700, equip:0xff8800 };
+const mat = new THREE.MeshBasicMaterial({ color: colors[type] || 0xffffff, transparent: true, opacity: 0.9 });
+const orb = new THREE.Mesh(geo, mat);
+orb.position.copy(pos); orb.position.y = 1;
+orb.userData = { type, life: 30, bob: Math.random()*Math.PI*2 };
+scene.add(orb); lootOrbs.push(orb);
+}
+function showLevelUp() {
+const el = document.getElementById('levelup');
+el.classList.add('show');
+setTimeout(() => el.classList.remove('show'), 2000);
+}
+function updateHUD() {
+document.getElementById('hpBar').style.width = (player.hp/player.maxHp*100)+'%';
+document.getElementById('staminaBar').style.width = (player.stamina/player.maxStamina*100)+'%';
+document.getElementById('manaBar').style.width = (player.mana/player.maxMana*100)+'%';
+document.getElementById('xpBar').style.width = (player.xp/player.xpToNext*100)+'%';
+document.getElementById('levelDisplay').textContent = player.level;
+document.getElementById('xpDisplay').textContent = player.xp;
+document.getElementById('xpNextDisplay').textContent = player.xpToNext;
+document.getElementById('cLevel').textContent = player.level;
+document.getElementById('cXP').textContent = player.xp+'/'+player.xpToNext;
+document.getElementById('cHP').textContent = player.hp+'/'+player.maxHp;
+document.getElementById('cStamina').textContent = Math.round(player.stamina)+'/'+player.maxStamina;
+document.getElementById('cMana').textContent = Math.round(player.mana)+'/'+player.maxMana;
+document.getElementById('cAtk').textContent = player.atk;
+document.getElementById('cDef').textContent = player.def;
+document.getElementById('cCrit').textContent = (player.crit*100).toFixed(1)+'%';
+document.getElementById('cGold').textContent = player.gold;
+}
+function updateMinimap() {
+const ctx = document.getElementById('minimapCanvas').getContext('2d');
+const size = 150; ctx.canvas.width = size; ctx.canvas.height = size;
+ctx.fillStyle = '#0a0a1a'; ctx.fillRect(0,0,size,size);
+ctx.strokeStyle = '#333'; ctx.lineWidth = 1;
+ctx.strokeRect(0,0,size,size);
+enemies.forEach(e => {
+if (e.hp > 0) {
+const relX = (e.mesh.position.x - player.mesh.position.x) / 50;
+const relZ = (e.mesh.position.z - player.mesh.position.z) / 50;
+const x = size/2 + relX * size/2;
+const y = size/2 + relZ * size/2;
+if (x>0&&x<size&&y>0&&y<size) { ctx.fillStyle = '#f44'; ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill(); }
+}
+});
+lootOrbs.forEach(o => {
+const relX = (o.position.x - player.mesh.position.x) / 50;
+const relZ = (o.position.z - player.mesh.position.z) / 50;
+const x = size/2 + relX * size/2; const y = size/2 + relZ * size/2;
+if (x>0&&x<size&&y>0&&y<size) { ctx.fillStyle = '#ff0'; ctx.beginPath(); ctx.arc(x,y,2,0,Math.PI*2); ctx.fill(); }
+});
+ctx.fillStyle = '#0af'; ctx.beginPath(); ctx.arc(size/2,size/2,4,0,Math.PI*2); ctx.fill();
+const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+const angle = Math.atan2(dir.x, dir.z);
+ctx.strokeStyle = '#0af'; ctx.lineWidth = 2;
+ctx.beginPath(); ctx.moveTo(size/2,size/2); ctx.lineTo(size/2+Math.sin(angle)*15,size/2+Math.cos(angle)*15); ctx.stroke();
+}
+
+function animate(time) {
+requestAnimationFrame(animate);
+const dt = Math.min((time - lastTime) / 1000, 0.1); lastTime = time;
+if (gameState !== 'playing') { renderer.render(scene, camera); return; }
+player.update(dt, keys, camera);
+enemies.forEach(e => e.update(dt, player));
+projectiles.forEach((p,i) => {
+p.position.addScaledVector(p.userData.vel, dt); p.userData.life -= dt;
+if (p.userData.life <= 0 || p.position.distanceTo(player.mesh.position) < 0.8) {
+if (p.position.distanceTo(player.mesh.position) < 0.8 && player.takeDamage(12)) {}
+scene.remove(p); projectiles.splice(i,1);
+}
+});
+lootOrbs.forEach((o,i) => {
+o.userData.bob += dt * 3; o.position.y = 1 + Math.sin(o.userData.bob) * 0.15;
+o.rotation.y += dt; o.userData.life -= dt;
+if (o.position.distanceTo(player.mesh.position) < 1.2) {
+if (o.userData.type==='health') player.heal(25);
+else if (o.userData.type==='mana') player.mana = Math.min(player.maxMana, player.mana+20);
+else if (o.userData.type==='gold') { player.gold += 10+Math.floor(Math.random()*20); }
+else if (o.userData.type==='equip') { }
+scene.remove(o); lootOrbs.splice(i,1);
+} else if (o.userData.life <= 0) { scene.remove(o); lootOrbs.splice(i,1); }
+});
+damageNumbers.forEach((d,i) => {
+d.life -= dt * 1.5; d.el.style.opacity = d.life;
+d.el.style.top = (d.startY - (1-d.life)*60) + 'px';
+if (d.life <= 0) { d.el.remove(); damageNumbers.splice(i,1); }
+});
+enemies.forEach(e => e.updateHPBar(camera));
+for (let i = enemies.length - 1; i >= 0; i--) {
+if (enemies[i].hp <= 0) {
+const xp = enemies[i].die(); player.gainXP(xp);
+const r = Math.random();
+if (r<0.3) spawnLoot(enemies[i].mesh.position,'health');
+else if (r<0.5) spawnLoot(enemies[i].mesh.position,'mana');
+else if (r<0.7) spawnLoot(enemies[i].mesh.position,'gold');
+else spawnLoot(enemies[i].mesh.position,'equip');
+enemies.splice(i,1);
+}
+}
+if (enemies.length === 0) spawnEnemies();
+if (player.hp <= 0) { gameState = 'gameover'; showScreen('gameOverScreen'); }
+controls.update();
+updateHUD(); updateMinimap();
+renderer.render(scene, camera);
+}
+animate(0);
+
+function showScreen(id) {
+['titleScreen','pauseMenu','gameOverScreen','charPanel','questPanel'].forEach(s => {
+document.getElementById(s).classList.toggle('hidden', s!==id);
+});
+}
+document.getElementById('startBtn').onclick = () => {
+gameState = 'playing'; showScreen(''); canvas.requestPointerLock();
+};
+document.getElementById('resumeBtn').onclick = () => { gameState = 'playing'; showScreen(''); canvas.requestPointerLock(); };
+document.getElementById('quitBtn').onclick = () => { gameState = 'title'; showScreen('titleScreen'); document.exitPointerLock(); };
+document.getElementById('respawnBtn').onclick = () => {
+player.hp = player.maxHp; player.stamina = player.maxStamina; player.mana = player.maxMana;
+player.mesh.position.set(0,0.5,-22); gameState = 'playing'; showScreen(''); canvas.requestPointerLock();
+};
+document.getElementById('restartBtn').onclick = () => { location.reload(); };
+
+canvas.onclick = () => { if (gameState==='playing') canvas.requestPointerLock(); };
+document.addEventListener('pointerlockchange', () => {
+pointerLocked = document.pointerLockElement === canvas;
+document.getElementById('crosshair').classList.toggle('active', pointerLocked && gameState==='playing');
+if (!pointerLocked && gameState==='playing') { gameState='paused'; showScreen('pauseMenu'); }
+});
+document.addEventListener('keydown', e => {
+const k = e.code;
+if (k==='KeyW') keys.w=true; if (k==='KeyA') keys.a=true;
+if (k==='KeyS') keys.s=true; if (k==='KeyD') keys.d=true;
+if (k==='ShiftLeft'||k==='ShiftRight') keys.shift=true;
+if (k==='Space') keys.space=true;
+if (k==='KeyI'||k==='Tab') { e.preventDefault(); if (gameState==='playing') { gameState='paused'; showScreen('charPanel'); document.exitPointerLock(); } else if (gameState==='paused' && document.getElementById('charPanel').classList.contains('hidden')===false) { gameState='playing'; showScreen(''); canvas.requestPointerLock(); } }
+if (k==='KeyQ') { if (gameState==='playing') { gameState='paused'; showScreen('questPanel'); document.exitPointerLock(); } else if (gameState==='paused' && document.getElementById('questPanel').classList.contains('hidden')===false) { gameState='playing'; showScreen(''); canvas.requestPointerLock(); } }
+if (k==='Escape') { if (gameState==='playing') { gameState='paused'; showScreen('pauseMenu'); document.exitPointerLock(); } else if (gameState==='paused') { gameState='playing'; showScreen(''); canvas.requestPointerLock(); } }
+if (k==='Digit1') usePotion('health'); if (k==='Digit2') usePotion('mana');
+});
+document.addEventListener('keyup', e => {
+const k = e.code;
+if (k==='KeyW') keys.w=false; if (k==='KeyA') keys.a=false;
+if (k==='KeyS') keys.s=false; if (k==='KeyD') keys.d=false;
+if (k==='ShiftLeft'||k==='ShiftRight') keys.shift=false;
+if (k==='Space') keys.space=false;
+});
+canvas.addEventListener('mousedown', e => {
+if (gameState!=='playing' || !pointerLocked) return;
+if (e.button===0) { if (player.tryAttack()) { player.weapon.position.set(0.8,1.2,0.3); setTimeout(()=>player.weapon.position.set(0.6,1.2,0.3),150); checkMeleeHit(); } }
+if (e.button===2) { e.preventDefault(); if (player.trySpell()) { shootProjectile(player.mesh.position.clone().add(new THREE.Vector3(0,1.8,0)), player.target); } }
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+function checkMeleeHit() {
+enemies.forEach(en => {
+if (en.hp>0 && en.mesh.position.distanceTo(player.mesh.position) < 2.2) {
+const isCrit = Math.random() < player.crit;
+const dmg = player.atk * (isCrit ? 2 : 1) * (0.8 + Math.random()*0.4);
+if (en.takeDamage(dmg, isCrit)) { player.gainXP(en.die()); }
+}
+});
+}
+function usePotion(type) { if (type==='health') player.heal(30); else if (type==='mana') player.mana = Math.min(player.maxMana, player.mana+30); }
+
+window.addEventListener('resize', () => {
+camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

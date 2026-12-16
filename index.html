@@ -645,6 +645,9 @@ let gameState = 'title'; // title, playing, paused, gameover
 let wave = 1;
 let waveCountdown = 0;
 let waveTimer = null;
+let combo = 0;
+let comboTimer = null;
+let lastComboSwing = 0;
 let lastTime = performance.now();
 
 function spawnEnemies() {

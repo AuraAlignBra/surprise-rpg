@@ -105,6 +105,7 @@ body{overflow:hidden;background:#000;font-family:'Segoe UI',system-ui,sans-serif
 <p>3D Action RPG — Click to Play</p>
 <button class="btn" id="startBtn">Start Game</button>
 </div>
+<div id="errorOverlay" class="overlay hidden" style="background:rgba(0,0,0,0.98);color:#ff0000;padding:40px;text-align:center;min-height:200px;"><div style="font-size:24px;margin-bottom:20px;">ERROR</div><div id="errorMessage" style="margin:0 auto;width:90%;font-size:14px;color:#ffdddd;line-height:1.5;"></div><br/><button class="btn btn-secondary" onclick="hideError()" style="margin-top:20px;">Retry</button></div>
 <div id="pauseMenu" class="overlay hidden">
 <h1>PAUSED</h1>
 <button class="btn" id="resumeBtn">Resume</button>
@@ -152,6 +153,30 @@ body{overflow:hidden;background:#000;font-family:'Segoe UI',system-ui,sans-serif
 "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
 }
 }
+function showError(msg, stack) {
+  const overlay = document.getElementById('errorOverlay');
+  overlay.classList.remove('hidden');
+  document.getElementById('errorMessage').innerHTML = '<pre style="color:#ffdddd;background:rgba(0,0,0,0.5;padding:10px;border-radius:5px);">' + (msg || 'Unknown error') + '</pre>' + (stack ? '<pre style="color:#cccccc;margin-top:10px;">' + stack + '</pre>' : '');
+}
+function hideError() {
+  const overlay = document.getElementById('errorOverlay');
+  overlay.classList.add('hidden');
+}
+window.onerror = function(msg, url, line, col, error) {
+  showError('Global Error: ' + msg, error ? error.stack : null);
+  return false;
+};
+window.onunhandledrejection = function(event) {
+  showError('Uncaught Promise Rejection: ' + (event.reason ? event.reason.message : 'Unknown'), event.reason ? event.reason.stack : null);
+};
+canvas.addEventListener('webglcontextlost', function(e) {
+  e.preventDefault();
+  showError('WebGL Context Lost -- Reload Page');
+});
+window.addEventListener('webglcontextrestored', function() {
+  hideError();
+  location.reload();
+});
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("./sw.js"); }</script>
 <script type="module">
 import * as THREE from 'three';
@@ -171,7 +196,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 
 // Bloom post-processing
-const composer = new THREE.EffectComposer(renderer);
+let composer = null;
+try { composer = new THREE.EffectComposer(renderer); } catch(e) { showError('Post-processing failed: ' + e.message); }
 const renderPass = new THREE.RenderPass(scene, camera);
 composer.addPass(renderPass);
 const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.6, 0.4, 0.8);
@@ -194,7 +220,9 @@ skyBoxMesh.remove();
 const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 500);
 camera.position.set(0, 12, 18);
 
-const controls = new OrbitControls(camera, canvas);
+let controls = null;
+try { controls = new OrbitControls(camera, canvas); } catch(e) { showError('OrbitControls failed: ' + e.message); }
+if (controls) { controls.enableDamping = true; controls.dampingFactor = 0.1; controls.enablePan = false; controls.minDistance = 4; controls.maxDistance = 25; controls.maxPolarAngle = Math.PI / 2.1; controls.target.set(0, 1.2, 0); }
 controls.enableDamping = true;
 controls.dampingFactor = 0.1;
 controls.enablePan = false;
@@ -827,7 +855,7 @@ document.getElementById(s).classList.toggle('hidden', s!==id);
 });
 }
 document.getElementById('startBtn').onclick = () => {
-gameState = 'playing'; showScreen(''); canvas.requestPointerLock();
+try { gameState = 'playing'; showScreen(''); canvas.requestPointerLock(); } catch (e) { showError('Pointer Lock Failed: ' + e.message); }
 };
 document.getElementById('resumeBtn').onclick = () => { gameState = 'playing'; showScreen(''); canvas.requestPointerLock(); };
 document.getElementById('quitBtn').onclick = () => { gameState = 'title'; showScreen('titleScreen'); document.exitPointerLock(); };

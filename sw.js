@@ -1,5 +1,5 @@
 const CACHE_NAME = 'aether-rpg-v1';
-const FILES_TO_CACHE = ['/index.html', '/manifest.json', '/sw.js'];
+const FILES_TO_CACHE = ['./index.html', './manifest.json', './sw.js'];
 
 self.addEventListener('install', event => {
   event.waitUntil(

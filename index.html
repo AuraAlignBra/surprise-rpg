@@ -148,7 +148,7 @@ body{overflow:hidden;background:#000;font-family:'Segoe UI',system-ui,sans-serif
 "three/": "https://unpkg.com/three@0.160.0/"
 }
 }
-if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js"); }</script>
+if ("serviceWorker" in navigator) { navigator.serviceWorker.register("./sw.js"); }</script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -824,6 +824,6 @@ window.addEventListener('resize', () => {
 camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
-if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js"); }</script>
+if ("serviceWorker" in navigator) { navigator.serviceWorker.register("./sw.js"); }</script>
 </body>
 </html>

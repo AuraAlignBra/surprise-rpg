@@ -42,7 +42,7 @@ version = 0.1
 
 # (list) Application requirements
 # comma separated e.g. requirements = sqlite3,kivy
-requirements = python3,kivy,android
+requirements = python3,kivy,android,webview
 
 # (str) Custom source folders for requirements
 # Sets custom source for any requirements with recipes
@@ -105,8 +105,11 @@ fullscreen = 1
 # (See https://python-for-android.readthedocs.io/en/latest/buildoptions.html for all the supported syntaxes and properties)
 android.permissions = android.permission.INTERNET, android.permission.ACCESS_NETWORK_STATE
 
+# (bool) Enable hardware acceleration
+android.hardware_accelerated = True
+
 # (list) features (adds uses-feature -tags to manifest)
-#android.features = android.hardware.usb.host
+android.features = android.hardware.touchscreen
 
 # (int) Target Android API, should be as high as possible.
 android.api = 33
@@ -351,7 +354,7 @@ android.allow_backup = True
 
 # (str) Bootstrap to use for android builds
 # Run "buildozer android p4a -- bootstraps" for a list of valid values.
-p4a.bootstrap = sdl2
+p4a.bootstrap = webview
 
 # (int) port number to specify an explicit --port= p4a argument (eg for bootstrap flask)
 #p4a.port =

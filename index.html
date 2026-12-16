@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 <title>Aether RPG</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -540,7 +543,7 @@ function spawnWave(n) {
   enemies.length = 0;
   
   // Scale enemy count and types based on wave number
-  const enemyCount = 4 + n;
+  const enemyCount = Math.min(2 * n + 3, 25);
   const types = ['goblin','goblin','goblin','skeleton','skeleton','golem'];
   
   for (let i = 0; i < enemyCount; i++) {
@@ -551,7 +554,7 @@ function spawnWave(n) {
   }
   
   // Update wave HUD
-  document.getElementById('waveDisplay').textContent = n;
+  document.getElementById('waveDisplay').textContent = 'Wave ' + n + ' — ' + enemyCount + '/' + enemyCount;
   
   // Start countdown if wave is active
   if (waveCountdown > 0) {
@@ -774,7 +777,8 @@ document.getElementById('resumeBtn').onclick = () => { gameState = 'playing'; sh
 document.getElementById('quitBtn').onclick = () => { gameState = 'title'; showScreen('titleScreen'); document.exitPointerLock(); };
 document.getElementById('respawnBtn').onclick = () => {
 player.hp = player.maxHp; player.stamina = player.maxStamina; player.mana = player.maxMana;
-player.mesh.position.set(0,0.5,-22); gameState = 'playing'; showScreen(''); canvas.requestPointerLock();
+player.mesh.position.set(0,0.5,-22); wave = 1;
+document.getElementById('waveDisplay').textContent = 'Wave ' + wave + ' — ' + enemyCount + '/' + enemyCount;; showScreen(''); canvas.requestPointerLock();
 };
 document.getElementById('restartBtn').onclick = () => { location.reload(); };
 

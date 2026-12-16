@@ -1,0 +1,15 @@
+{
+  "name": "Aether RPG",
+  "short_name": "Aether RPG",
+  "display": "standalone",
+  "theme_color": "#0a0a1a",
+  "background_color": "#0a0a1a",
+  "start_url": "/index.html",
+  "description": "3D Action RPG - browser playable, APK via PWA",
+  "icons": [
+    {
+      "src": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTMiIGhlaWdodD0iMTIiIHZpZXdCb3g9IjAgMCAxMiAxMiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8cmVjdCB3aWR0aD0iMTAwJCIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjMDAwYGFhIi8+CiAgICA8cG9seWdvbiBwb2ludHM9ImluY3RlZCIgcGF0aC1yaWCnIDIwMCAwIDEwMSIgZmlsbC1ydWc9VncwIi8+CiAgICA8cG9seWdvbiBwb2ludHM9ImN1cnJlbnQiIGZpbGw9IiNmZmZmZmYiPjwvcG9seWdvbj4KCiAgICA8bWFzayBjbGlwLXBhdGg9InNwYWNlLXJlYWRpbmciIGZpbGw9IiNmZmZmZmYiIHN0eWxlPSJzdGF0aXNfY29sb3I6I2ZmZmZmZisiPjwuaW5mbyI+CiAgICA8bWFzayBjbGlwLXBhdGg9InNwYWNlLXJlYWRpbmciIGZpbGw9IiNmZmZmZmYiIHN0eWxlPSJzdGF0aXNfY29sb3I6I2ZmZmZmZisiPjwuaW5mbyI+",
+      "sizes": "192x192"
+    }
+  ]
+}

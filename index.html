@@ -649,6 +649,21 @@ let combo = 0;
 let comboTimer = null;
 let lastComboSwing = 0;
 let lastTime = performance.now();
+let fps = 0;
+let fpsTimer = 0;
+let fpsFrames = 0;
+const fpsDisplay = document.createElement('div');
+fpsDisplay.style.position = 'fixed';
+fpsDisplay.style.top = '12px';
+fpsDisplay.style.right = '12px';
+fpsDisplay.style.color = '#0af';
+fpsDisplay.style.fontSize = '12px';
+fpsDisplay.style.fontFamily = 'Segoe UI, system-ui, sans-serif';
+fpsDisplay.style.background = 'rgba(0,0,0,0.7)';
+fpsDisplay.style.padding = '4px 8px';
+fpsDisplay.style.borderRadius = '4px';
+fpsDisplay.id = 'fpsDisplay';
+document.body.insertBefore(fpsDisplay, document.body.firstChild);
 
 function spawnEnemies() {
 const types = ['goblin','goblin','goblin','skeleton','skeleton','golem'];
@@ -846,6 +861,34 @@ if (enemies.length === 0) {
   }
 }
 if (player.hp <= 0) { gameState = 'gameover'; showScreen('gameOverScreen'); }
+fpsTimer++;
+if (performance.now() - fps >= 1000) {
+  fpsDisplay.textContent = 'FPS: ' + fpsFrames;
+  fps = performance.now();
+  fpsFrames = 0;
+}
+// Adaptive quality
+if (fps < 45) {
+  adaptiveQualityFrames++;
+  if (adaptiveQualityFrames > 60) { // 2 seconds at 60fps
+    // Disable bloom
+    if (composer && composer.passes.length > 0) {
+      composer.passes.forEach(p => {
+        if (p.isUnrealBloomPass) p.enabled = false;
+      });
+    }
+    // Halve particle count
+    if (particles) particles.count = Math.max(1, Math.floor(particles.count / 2));\n    // Reduce shadow map size
+    if (renderer) renderer.shadowMap.width = renderer.shadowMap.height = 1024;
+  }
+} else {
+  // Restore quality if improved
+  adaptiveQualityFrames = 0;
+  if (composer && composer.passes.length > 0) {
+    composer.passes.forEach(p => {
+      if (p.isUnrealBloomPass) p.enabled = true;
+    });\n  }\n  if (renderer) renderer.shadowMap.width = renderer.shadowMap.height = 2048;\n}
+fpsFrames++;
 controls.update();
 updateHUD(); updateMinimap();
 composer.render();

@@ -187,6 +187,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { SSAOPass } from 'three/examples/jsm/postprocessing/SSAOPass.js';
 import { PMREMGenerator } from 'three/examples/jsm/utils/PMREMGenerator.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
@@ -204,7 +205,13 @@ let composer = null;
 try { composer = new THREE.EffectComposer(renderer); } catch(e) { showError('Post-processing failed: ' + e.message); }
 const renderPass = new THREE.RenderPass(scene, camera);
 composer.addPass(renderPass);
+const ssaopass = new THREE.SSAOPass(scene, camera, renderer);
+ssaopass.kernelRadius = 8;
+ssaopass.minDistance = 0.005;
+ssaopass.maxDistance = 0.1;
+composer.addPass(ssaopass);
 const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.6, 0.4, 0.8);
+/\/ SSAO post-processing pass
 composer.addPass(bloomPass);
 
 const scene = new THREE.Scene();
@@ -913,10 +920,11 @@ if (performance.now() - fps >= 1000) {
 if (fps < 45) {
   adaptiveQualityFrames++;
   if (adaptiveQualityFrames > 60) { // 2 seconds at 60fps
-    // Disable bloom
+    // Disable SSAO first (most impactful)
     if (composer && composer.passes.length > 0) {
       composer.passes.forEach(p => {
         if (p.isUnrealBloomPass) p.enabled = false;
+        if (p.isSSAOPass) p.enabled = false;
       });
     }
     // Halve particle count
